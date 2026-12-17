@@ -91,7 +91,7 @@ P90_LIMIT="$(jq -r '.edge.p90LimitSeconds' "$BUDGET_FILE")"
 
 # --------------------------------------------------------------- the routes
 # Fields are never empty ("-" stands in): read with a tab IFS folds empty fields away.
-while IFS=$'\t' read -r method path data label target limit; do
+while IFS=$'\t' read -r method path data label target limit expected; do
   [[ "$data" == - ]] && data=""
   [[ "$label" == - ]] && label="$path"
   codes=""; failed=0; secs=(); handlers=(); challenged=0
@@ -105,8 +105,15 @@ while IFS=$'\t' read -r method path data label target limit; do
     esac
   done
   if (( challenged == 1 )); then
-    fail "$label -> ${codes% }: the edge challenged the probe (cf-mitigated); allow hey-internal/edge-probe past the bot rules"
-    row "$label" "${codes% }" "-" "challenged"
+    # A route the edge challenges for every client (`edgeChallenged` in the budget, a scraper rule) is challenged by
+    # design: the probe runs no browser, so it warns and the server-side smoke times the route instead.
+    if [[ "$expected" == yes ]]; then
+      warnc "$label -> ${codes% }: behind the edge's scraper challenge, as the budget expects; not timed here (the host smoke times it)"
+      row "$label" "${codes% }" "-" "challenged (expected)"
+    else
+      fail "$label -> ${codes% }: the edge challenged the probe (cf-mitigated) on a route the budget does not expect to be challenged"
+      row "$label" "${codes% }" "-" "challenged"
+    fi
     continue
   fi
   if (( failed >= MIN_FAILED )); then
@@ -132,7 +139,7 @@ while IFS=$'\t' read -r method path data label target limit; do
     row "$label" "${codes% }" "${med}s" "ok"
   fi
 done < <(jq -r '.classes as $c | .edge.allowanceSeconds as $allow | def plus: (. + $allow) * 100 | round / 100 | tostring;
-  .routes[] | select(.edge) | [(.method // "GET"), .path, (.body // "-"), (.label // "-"), (.targetSeconds | plus), ($c[.class].limitSeconds | plus)] | @tsv' "$BUDGET_FILE")
+  .routes[] | select(.edge) | [(.method // "GET"), .path, (.body // "-"), (.label // "-"), (.targetSeconds | plus), ($c[.class].limitSeconds | plus), (if .edgeChallenged then "yes" else "no" end)] | @tsv' "$BUDGET_FILE")
 
 if [[ -s "$SAMPLES" ]]; then
   p90="$(sort -n "$SAMPLES" | awk '{ v[NR] = $1 } END { i = int(NR * 0.9 + 0.999999); if (i < 1) i = 1; print v[i] }')"

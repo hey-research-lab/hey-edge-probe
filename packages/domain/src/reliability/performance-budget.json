@@ -26,7 +26,7 @@
   },
   "routes": [
     { "path": "/", "class": "page", "measuredSeconds": 0.49, "targetSeconds": 1.0, "smoke": true, "edge": true },
-    { "path": "/explore", "class": "page", "measuredSeconds": 0.34, "targetSeconds": 0.7, "smoke": true, "edge": true },
+    { "path": "/explore", "class": "page", "measuredSeconds": 0.34, "targetSeconds": 0.7, "smoke": true, "edge": true, "edgeChallenged": true },
     { "path": "/ships", "class": "page", "measuredSeconds": 0.54, "targetSeconds": 1.1, "smoke": true, "edge": false },
     { "path": "/updates", "class": "page", "measuredSeconds": 0.44, "targetSeconds": 0.9, "smoke": true, "edge": true },
     { "path": "/updates?view=signals", "class": "page", "measuredSeconds": 0.38, "targetSeconds": 0.8, "smoke": true, "edge": false },
